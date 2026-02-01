@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock Racing</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        h1 {
+            color: #ff6b35;
+            text-shadow: 0 0 20px rgba(255, 107, 53, 0.5);
+            margin-bottom: 20px;
+            font-size: 2.5rem;
+            letter-spacing: 3px;
+        }
+
+        .game-container {
+            position: relative;
+            border: 4px solid #ff6b35;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(255, 107, 53, 0.3);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 6px;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+
+        .controls {
+            margin-top: 20px;
+            color: #a0a0a0;
+            text-align: center;
+        }
+
+        .controls p {
+            margin: 5px 0;
+        }
+
+        .controls span {
+            color: #ff6b35;
+            font-weight: bold;
+        }
+
+        #startScreen, #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+        }
+
+        #gameOverScreen {
+            display: none;
+        }
+
+        .screen-title {
+            color: #ff6b35;
+            font-size: 2rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(255, 107, 53, 0.5);
+        }
+
+        .screen-text {
+            color: white;
+            font-size: 1.2rem;
+            margin: 10px 0;
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #ff6b35 0%, #c44d1c 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(255, 107, 53, 0.5);
+        }
+
+        #finalScore {
+            color: #ffd700;
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        #highScoreDisplay {
+            color: #00ff88;
+        }
+
+        .mobile-controls {
+            display: none;
+            margin-top: 20px;
+            gap: 20px;
+        }
+
+        .mobile-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 107, 53, 0.3);
+            border: 3px solid #ff6b35;
+            border-radius: 50%;
+            color: white;
+            font-size: 2rem;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .mobile-btn:active {
+            background: rgba(255, 107, 53, 0.6);
+        }
+
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 1.8rem;
+            }
+            .mobile-controls {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>ROCK RACING</h1>
+
+    <div class="game-container">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+        <div id="startScreen">
+            <div class="screen-title">ROCK RACING</div>
+            <p class="screen-text">Dodge the rocks and cars!</p>
+            <p class="screen-text">Collect fuel to survive!</p>
+            <button class="btn" id="startBtn">START RACE</button>
+        </div>
+
+        <div id="gameOverScreen">
+            <div class="screen-title">GAME OVER</div>
+            <p class="screen-text">Your Score:</p>
+            <div id="finalScore">0</div>
+            <p class="screen-text" id="highScoreDisplay">High Score: 0</p>
+            <button class="btn" id="restartBtn">RACE AGAIN</button>
+        </div>
+    </div>
+
+    <div class="controls">
+        <p><span>Arrow Keys</span> or <span>A/D</span> - Steer</p>
+        <p><span>Space</span> - Boost</p>
+    </div>
+
+    <div class="mobile-controls">
+        <button class="mobile-btn" id="leftBtn">&#9664;</button>
+        <button class="mobile-btn" id="rightBtn">&#9654;</button>
+    </div>
+
+    <script>
+        // Game Canvas Setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Screen Elements
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const finalScoreEl = document.getElementById('finalScore');
+        const highScoreEl = document.getElementById('highScoreDisplay');
+
+        // Game Constants
+        const ROAD_WIDTH = 300;
+        const LANE_WIDTH = ROAD_WIDTH / 4;
+        const ROAD_LEFT = (canvas.width - ROAD_WIDTH) / 2;
+
+        // Game State
+        let gameRunning = false;
+        let score = 0;
+        let highScore = localStorage.getItem('rockRacingHighScore') || 0;
+        let speed = 5;
+        let distance = 0;
+        let fuel = 100;
+
+        // Player Car
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height - 120,
+            width: 40,
+            height: 70,
+            speed: 0,
+            maxSpeed: 8,
+            acceleration: 0.5,
+            friction: 0.92,
+            boosting: false,
+            boostFuel: 100
+        };
+
+        // Input State
+        const keys = {
+            left: false,
+            right: false,
+            boost: false
+        };
+
+        // Game Objects
+        let obstacles = [];
+        let roadMarkings = [];
+        let particles = [];
+        let fuels = [];
+
+        // Initialize road markings
+        function initRoadMarkings() {
+            roadMarkings = [];
+            for (let i = 0; i < 10; i++) {
+                roadMarkings.push({
+                    y: i * 80,
+                    lanes: [1, 2, 3] // Lane positions for dashed lines
+                });
+            }
+        }
+
+        // Obstacle Types
+        const obstacleTypes = [
+            { type: 'rock', width: 50, height: 40, color: '#6b6b6b' },
+            { type: 'rock_small', width: 30, height: 25, color: '#8b8b8b' },
+            { type: 'car_red', width: 38, height: 65, color: '#e63946' },
+            { type: 'car_blue', width: 38, height: 65, color: '#457b9d' },
+            { type: 'car_yellow', width: 38, height: 65, color: '#f4a261' },
+            { type: 'boulder', width: 60, height: 55, color: '#4a4a4a' }
+        ];
+
+        // Spawn Obstacle
+        function spawnObstacle() {
+            const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+            const lane = Math.floor(Math.random() * 4);
+            const x = ROAD_LEFT + lane * LANE_WIDTH + LANE_WIDTH / 2;
+
+            obstacles.push({
+                x: x,
+                y: -type.height,
+                width: type.width,
+                height: type.height,
+                color: type.color,
+                type: type.type,
+                rotation: type.type.includes('rock') || type.type === 'boulder' ? Math.random() * Math.PI * 2 : 0
+            });
+        }
+
+        // Spawn Fuel
+        function spawnFuel() {
+            const lane = Math.floor(Math.random() * 4);
+            const x = ROAD_LEFT + lane * LANE_WIDTH + LANE_WIDTH / 2;
+
+            fuels.push({
+                x: x,
+                y: -30,
+                width: 25,
+                height: 35,
+                collected: false
+            });
+        }
+
+        // Create Particle Effect
+        function createParticles(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    life: 1,
+                    color: color,
+                    size: Math.random() * 5 + 2
+                });
+            }
+        }
+
+        // Draw Functions
+        function drawRoad() {
+            // Grass/dirt sides
+            ctx.fillStyle = '#2d5a27';
+            ctx.fillRect(0, 0, ROAD_LEFT, canvas.height);
+            ctx.fillRect(ROAD_LEFT + ROAD_WIDTH, 0, canvas.width - ROAD_LEFT - ROAD_WIDTH, canvas.height);
+
+            // Road surface
+            ctx.fillStyle = '#333333';
+            ctx.fillRect(ROAD_LEFT, 0, ROAD_WIDTH, canvas.height);
+
+            // Road edges (white lines)
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(ROAD_LEFT, 0, 4, canvas.height);
+            ctx.fillRect(ROAD_LEFT + ROAD_WIDTH - 4, 0, 4, canvas.height);
+
+            // Lane markings (dashed)
+            ctx.fillStyle = '#ffff00';
+            roadMarkings.forEach(marking => {
+                marking.lanes.forEach(lane => {
+                    const x = ROAD_LEFT + lane * LANE_WIDTH - 2;
+                    ctx.fillRect(x, marking.y, 4, 40);
+                });
+                marking.y += speed;
+                if (marking.y > canvas.height) {
+                    marking.y = -40;
+                }
+            });
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+
+            // Car shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(-player.width/2 + 5, -player.height/2 + 5, player.width, player.height);
+
+            // Car body
+            const gradient = ctx.createLinearGradient(-player.width/2, 0, player.width/2, 0);
+            gradient.addColorStop(0, '#ff4444');
+            gradient.addColorStop(0.5, '#ff6666');
+            gradient.addColorStop(1, '#ff4444');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(-player.width/2, -player.height/2, player.width, player.height);
+
+            // Car details
+            // Windshield
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(-player.width/2 + 5, -player.height/2 + 10, player.width - 10, 20);
+
+            // Rear window
+            ctx.fillRect(-player.width/2 + 5, player.height/2 - 25, player.width - 10, 15);
+
+            // Racing stripes
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-5, -player.height/2, 3, player.height);
+            ctx.fillRect(2, -player.height/2, 3, player.height);
+
+            // Wheels
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(-player.width/2 - 5, -player.height/2 + 5, 8, 15);
+            ctx.fillRect(-player.width/2 - 5, player.height/2 - 20, 8, 15);
+            ctx.fillRect(player.width/2 - 3, -player.height/2 + 5, 8, 15);
+            ctx.fillRect(player.width/2 - 3, player.height/2 - 20, 8, 15);
+
+            // Boost flames
+            if (player.boosting && player.boostFuel > 0) {
+                ctx.fillStyle = '#ff9900';
+                ctx.beginPath();
+                ctx.moveTo(-10, player.height/2);
+                ctx.lineTo(0, player.height/2 + 20 + Math.random() * 10);
+                ctx.lineTo(10, player.height/2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffff00';
+                ctx.beginPath();
+                ctx.moveTo(-5, player.height/2);
+                ctx.lineTo(0, player.height/2 + 12 + Math.random() * 5);
+                ctx.lineTo(5, player.height/2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawObstacle(obs) {
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            if (obs.type.includes('rock') || obs.type === 'boulder') {
+                ctx.rotate(obs.rotation);
+
+                // Rock shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.beginPath();
+                ctx.ellipse(3, 3, obs.width/2, obs.height/2, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Rock body
+                const gradient = ctx.createRadialGradient(-5, -5, 0, 0, 0, obs.width/2);
+                gradient.addColorStop(0, '#9a9a9a');
+                gradient.addColorStop(1, obs.color);
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, obs.width/2, obs.height/2, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Rock texture
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.beginPath();
+                ctx.ellipse(5, 5, obs.width/4, obs.height/4, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Enemy car
+                // Shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(-obs.width/2 + 3, -obs.height/2 + 3, obs.width, obs.height);
+
+                // Body
+                ctx.fillStyle = obs.color;
+                ctx.fillRect(-obs.width/2, -obs.height/2, obs.width, obs.height);
+
+                // Windshield (at back since car is facing us)
+                ctx.fillStyle = '#87CEEB';
+                ctx.fillRect(-obs.width/2 + 4, -obs.height/2 + 5, obs.width - 8, 15);
+
+                // Rear lights
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(-obs.width/2 + 2, obs.height/2 - 8, 8, 5);
+                ctx.fillRect(obs.width/2 - 10, obs.height/2 - 8, 8, 5);
+
+                // Wheels
+                ctx.fillStyle = '#1a1a1a';
+                ctx.fillRect(-obs.width/2 - 3, -obs.height/2 + 5, 6, 12);
+                ctx.fillRect(-obs.width/2 - 3, obs.height/2 - 17, 6, 12);
+                ctx.fillRect(obs.width/2 - 3, -obs.height/2 + 5, 6, 12);
+                ctx.fillRect(obs.width/2 - 3, obs.height/2 - 17, 6, 12);
+            }
+
+            ctx.restore();
+        }
+
+        function drawFuel(f) {
+            ctx.save();
+            ctx.translate(f.x, f.y);
+
+            // Fuel can body
+            ctx.fillStyle = '#00aa00';
+            ctx.fillRect(-f.width/2, -f.height/2, f.width, f.height);
+
+            // Handle
+            ctx.fillStyle = '#008800';
+            ctx.fillRect(-f.width/2 + 5, -f.height/2 - 5, f.width - 10, 8);
+
+            // Label
+            ctx.fillStyle = '#ffff00';
+            ctx.font = 'bold 12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('F', 0, 5);
+
+            ctx.restore();
+        }
+
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function drawUI() {
+            // Score
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Score: ${score}`, 15, 30);
+
+            // Speed indicator
+            ctx.fillText(`Speed: ${Math.round(speed * 10)} km/h`, 15, 55);
+
+            // Fuel bar background
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.fillRect(canvas.width - 115, 15, 100, 20);
+
+            // Fuel bar
+            const fuelColor = fuel > 30 ? '#00ff00' : fuel > 15 ? '#ffff00' : '#ff0000';
+            ctx.fillStyle = fuelColor;
+            ctx.fillRect(canvas.width - 115, 15, fuel, 20);
+
+            // Fuel bar border
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(canvas.width - 115, 15, 100, 20);
+
+            // Fuel label
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('FUEL', canvas.width - 65, 29);
+
+            // Boost bar
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.fillRect(canvas.width - 115, 40, 100, 15);
+
+            ctx.fillStyle = '#ff6600';
+            ctx.fillRect(canvas.width - 115, 40, player.boostFuel, 15);
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeRect(canvas.width - 115, 40, 100, 15);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 10px Arial';
+            ctx.fillText('BOOST', canvas.width - 65, 51);
+        }
+
+        // Update Functions
+        function updatePlayer() {
+            // Horizontal movement
+            if (keys.left) {
+                player.speed -= player.acceleration;
+            }
+            if (keys.right) {
+                player.speed += player.acceleration;
+            }
+
+            // Apply friction
+            player.speed *= player.friction;
+
+            // Clamp speed
+            const currentMaxSpeed = player.boosting && player.boostFuel > 0 ? player.maxSpeed * 1.5 : player.maxSpeed;
+            player.speed = Math.max(-currentMaxSpeed, Math.min(currentMaxSpeed, player.speed));
+
+            // Update position
+            player.x += player.speed;
+
+            // Boost handling
+            if (player.boosting && player.boostFuel > 0) {
+                player.boostFuel -= 0.5;
+                createParticles(player.x, player.y + player.height/2, '#ff6600', 2);
+            }
+            if (!player.boosting && player.boostFuel < 100) {
+                player.boostFuel += 0.1;
+            }
+
+            // Keep player on road
+            const minX = ROAD_LEFT + player.width/2 + 5;
+            const maxX = ROAD_LEFT + ROAD_WIDTH - player.width/2 - 5;
+            player.x = Math.max(minX, Math.min(maxX, player.x));
+        }
+
+        function updateObstacles() {
+            // Move obstacles
+            const currentSpeed = player.boosting && player.boostFuel > 0 ? speed * 1.5 : speed;
+            obstacles.forEach(obs => {
+                obs.y += currentSpeed;
+                if (obs.type.includes('rock') || obs.type === 'boulder') {
+                    obs.rotation += 0.02;
+                }
+            });
+
+            // Remove off-screen obstacles
+            obstacles = obstacles.filter(obs => obs.y < canvas.height + 100);
+
+            // Update fuels
+            fuels.forEach(f => {
+                f.y += currentSpeed;
+            });
+            fuels = fuels.filter(f => f.y < canvas.height + 50 && !f.collected);
+        }
+
+        function updateParticles() {
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                p.vx *= 0.98;
+                p.vy *= 0.98;
+            });
+            particles = particles.filter(p => p.life > 0);
+        }
+
+        function checkCollisions() {
+            // Check obstacle collisions
+            for (let obs of obstacles) {
+                if (rectCollision(
+                    player.x - player.width/2, player.y - player.height/2, player.width, player.height,
+                    obs.x - obs.width/2, obs.y - obs.height/2, obs.width, obs.height
+                )) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            // Check fuel collection
+            fuels.forEach(f => {
+                if (!f.collected && rectCollision(
+                    player.x - player.width/2, player.y - player.height/2, player.width, player.height,
+                    f.x - f.width/2, f.y - f.height/2, f.width, f.height
+                )) {
+                    f.collected = true;
+                    fuel = Math.min(100, fuel + 25);
+                    score += 50;
+                    createParticles(f.x, f.y, '#00ff00', 15);
+                }
+            });
+        }
+
+        function rectCollision(x1, y1, w1, h1, x2, y2, w2, h2) {
+            return x1 < x2 + w2 &&
+                   x1 + w1 > x2 &&
+                   y1 < y2 + h2 &&
+                   y1 + h1 > y2;
+        }
+
+        function updateGame() {
+            // Decrease fuel over time
+            fuel -= 0.03;
+            if (fuel <= 0) {
+                gameOver();
+                return;
+            }
+
+            // Increase score based on distance
+            distance += speed;
+            score = Math.floor(distance / 10);
+
+            // Gradually increase speed
+            if (score % 100 === 0 && score > 0) {
+                speed = Math.min(15, 5 + score / 200);
+            }
+        }
+
+        // Spawn timers
+        let obstacleTimer = 0;
+        let fuelTimer = 0;
+
+        // Main Game Loop
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Update
+            updatePlayer();
+            updateObstacles();
+            updateParticles();
+            updateGame();
+            checkCollisions();
+
+            // Spawn obstacles
+            obstacleTimer++;
+            if (obstacleTimer > 60 - speed * 2) {
+                spawnObstacle();
+                obstacleTimer = 0;
+            }
+
+            // Spawn fuel
+            fuelTimer++;
+            if (fuelTimer > 180) {
+                spawnFuel();
+                fuelTimer = 0;
+            }
+
+            // Draw
+            drawRoad();
+            fuels.forEach(f => drawFuel(f));
+            obstacles.forEach(obs => drawObstacle(obs));
+            drawPlayer();
+            drawParticles();
+            drawUI();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Game Control Functions
+        function startGame() {
+            gameRunning = true;
+            score = 0;
+            distance = 0;
+            speed = 5;
+            fuel = 100;
+            player.x = canvas.width / 2;
+            player.speed = 0;
+            player.boostFuel = 100;
+            obstacles = [];
+            fuels = [];
+            particles = [];
+            obstacleTimer = 0;
+            fuelTimer = 0;
+
+            initRoadMarkings();
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+
+            gameLoop();
+        }
+
+        function gameOver() {
+            gameRunning = false;
+
+            // Create explosion effect
+            createParticles(player.x, player.y, '#ff6600', 30);
+            createParticles(player.x, player.y, '#ffff00', 20);
+
+            // Update high score
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('rockRacingHighScore', highScore);
+            }
+
+            finalScoreEl.textContent = score;
+            highScoreEl.textContent = `High Score: ${highScore}`;
+
+            setTimeout(() => {
+                gameOverScreen.style.display = 'flex';
+            }, 500);
+        }
+
+        // Event Listeners
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = true;
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = true;
+            }
+            if (e.key === ' ') {
+                e.preventDefault();
+                player.boosting = true;
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = false;
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = false;
+            }
+            if (e.key === ' ') {
+                player.boosting = false;
+            }
+        });
+
+        // Mobile controls
+        const leftBtn = document.getElementById('leftBtn');
+        const rightBtn = document.getElementById('rightBtn');
+
+        leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys.left = true; });
+        leftBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys.left = false; });
+        rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys.right = true; });
+        rightBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys.right = false; });
+
+        // Button listeners
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        // Initialize
+        highScoreEl.textContent = `High Score: ${highScore}`;
+        initRoadMarkings();
+
+        // Draw initial road for start screen
+        drawRoad();
+    </script>
+</body>
+</html>
